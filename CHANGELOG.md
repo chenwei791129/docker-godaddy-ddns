@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.4](https://github.com/chenwei791129/docker-godaddy-ddns/compare/v1.0.3...v1.0.4) (2026-12-09)
+
+
+### Bug Fixes
+
+* require patched Alpine runtime packages ([#19](https://github.com/chenwei791129/docker-godaddy-ddns/issues/19)) ([bf51f78](https://github.com/chenwei791129/docker-godaddy-ddns/commit/bf51f788ca9e9e87a8e7e0232d0bbdb8eadade6d))
+
 ## [1.0.3](https://github.com/chenwei791129/docker-godaddy-ddns/compare/v1.0.2...v1.0.3) (2026-11-23)
 
 
