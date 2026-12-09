@@ -24,7 +24,8 @@ FROM alpine:3.24.4
 ARG APK_REFRESH
 # curl: the original image shipped it and hooks commonly call it.
 # tini: PID 1 that reaps processes hooks leave behind.
-RUN apk upgrade --no-cache && apk add --no-cache curl tini
+RUN apk upgrade --no-cache && apk add --no-cache curl tini \
+      'busybox>=1.37.0-r32' 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0'
 
 COPY --from=build /out/godaddy-ddns /usr/local/bin/godaddy-ddns
 
