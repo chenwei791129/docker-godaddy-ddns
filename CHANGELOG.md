@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.5](https://github.com/chenwei791129/docker-godaddy-ddns/compare/v1.0.4...v1.0.5) (2026-12-15)
+
+
+### Bug Fixes
+
+* **deps:** bump alpine from 3.24.4 to 3.25.0 ([#18](https://github.com/chenwei791129/docker-godaddy-ddns/issues/18)) ([c4fda2d](https://github.com/chenwei791129/docker-godaddy-ddns/commit/c4fda2d1b8a42b518651aa884e87efdab800400b))
+* **deps:** bump golang from 1.27.4-alpine to 1.27.5-alpine ([#22](https://github.com/chenwei791129/docker-godaddy-ddns/issues/22)) ([acf633b](https://github.com/chenwei791129/docker-godaddy-ddns/commit/acf633b7dec9c0e7a1ae669627a7d0298d2d242f))
+
 ## [1.0.4](https://github.com/chenwei791129/docker-godaddy-ddns/compare/v1.0.3...v1.0.4) (2026-12-09)
 
 
