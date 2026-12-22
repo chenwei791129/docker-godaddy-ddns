@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.6](https://github.com/chenwei791129/docker-godaddy-ddns/compare/v1.0.5...v1.0.6) (2026-12-22)
+
+
+### Bug Fixes
+
+* **deps:** bump alpine from 3.25.0 to 3.25.1 ([#23](https://github.com/chenwei791129/docker-godaddy-ddns/issues/23)) ([e7eacd6](https://github.com/chenwei791129/docker-godaddy-ddns/commit/e7eacd65d584b295d03de364bd402ad72d76c7a9))
+
 ## [1.0.5](https://github.com/chenwei791129/docker-godaddy-ddns/compare/v1.0.4...v1.0.5) (2026-12-15)
 
 
