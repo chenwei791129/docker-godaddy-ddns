@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.0.0](https://github.com/chenwei791129/docker-godaddy-ddns/compare/v1.0.5...v2.0.0) (2026-12-31)
+
+
+### ⚠ BREAKING CHANGES
+
+* remove deprecated scheduling, hook variable and image alias
+* migrate DNS updates to GoDaddy Domains v3 and require a PAT ([#25](https://github.com/chenwei791129/docker-godaddy-ddns/issues/25))
+
+### Features
+
+* migrate DNS updates to GoDaddy Domains v3 and require a PAT ([#25](https://github.com/chenwei791129/docker-godaddy-ddns/issues/25)) ([5373b88](https://github.com/chenwei791129/docker-godaddy-ddns/commit/5373b88ee07a2ee2d74e632017d7a194edaf893c))
+* remove deprecated scheduling, hook variable and image alias ([b6b8231](https://github.com/chenwei791129/docker-godaddy-ddns/commit/b6b823143e26477f796305d03c34912fe062ef66))
+
+
+### Bug Fixes
+
+* **deps:** bump alpine from 3.25.0 to 3.25.1 ([#23](https://github.com/chenwei791129/docker-godaddy-ddns/issues/23)) ([e7eacd6](https://github.com/chenwei791129/docker-godaddy-ddns/commit/e7eacd65d584b295d03de364bd402ad72d76c7a9))
+
 ## [1.0.5](https://github.com/chenwei791129/docker-godaddy-ddns/compare/v1.0.4...v1.0.5) (2026-12-15)
 
 
