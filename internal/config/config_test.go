@@ -4,8 +4,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/chenwei791129/docker-godaddy-ddns/internal/godaddy"
 )
 
 func envFrom(m map[string]string) func(string) string {
@@ -50,36 +48,35 @@ func TestLoadCredential(t *testing.T) {
 	tests := []struct {
 		name        string
 		env         map[string]string
-		want        godaddy.Credential
+		want        string
 		wantWarning string
 		wantErr     string
 	}{
 		{
 			name: "personal access token",
 			env:  map[string]string{"GODADDY_PAT": "pat"},
-			want: godaddy.PersonalAccessToken("pat"),
+			want: "pat",
 		},
 		{
-			name:        "classic developer key is deprecated",
-			env:         map[string]string{"GODADDY_KEY": "key", "GODADDY_SECRET": "secret"},
-			want:        godaddy.ClassicDeveloperKey{Key: "key", Secret: "secret"},
-			wantWarning: "deprecated",
+			name:    "classic developer key is rejected",
+			env:     map[string]string{"GODADDY_KEY": "key", "GODADDY_SECRET": "secret"},
+			wantErr: "set GODADDY_PAT",
 		},
 		{
 			name:        "personal access token wins over the classic developer key",
 			env:         map[string]string{"GODADDY_PAT": "pat", "GODADDY_KEY": "key", "GODADDY_SECRET": "secret"},
-			want:        godaddy.PersonalAccessToken("pat"),
+			want:        "pat",
 			wantWarning: "ignored",
 		},
 		{
 			name:    "key without secret",
 			env:     map[string]string{"GODADDY_KEY": "key"},
-			wantErr: "must be set together",
+			wantErr: "set GODADDY_PAT",
 		},
 		{
 			name:    "secret without key",
 			env:     map[string]string{"GODADDY_SECRET": "secret"},
-			wantErr: "must be set together",
+			wantErr: "set GODADDY_PAT",
 		},
 		{
 			name:    "no credential",
@@ -103,8 +100,8 @@ func TestLoadCredential(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Load: %v", err)
 			}
-			if cfg.Credential != tt.want {
-				t.Errorf("credential = %#v, want %#v", cfg.Credential, tt.want)
+			if cfg.PAT != tt.want {
+				t.Errorf("credential = %#v, want %#v", cfg.PAT, tt.want)
 			}
 			if tt.wantWarning == "" && len(warnings) != 0 {
 				t.Errorf("unexpected warnings: %v", warnings)
@@ -128,6 +125,7 @@ func TestLoadConfigErrors(t *testing.T) {
 		{"check URL with unsupported scheme", base(map[string]string{"CHECK_URL": "ftp://example.com/"}), "CHECK_URL must be"},
 		{"invalid interval", base(map[string]string{"CHECK_INTERVAL": "5"}), "CHECK_INTERVAL must be"},
 		{"zero interval", base(map[string]string{"CHECK_INTERVAL": "0s"}), "CHECK_INTERVAL must be"},
+		{"excess TTL", base(map[string]string{"TTL": "86401"}), "86400"},
 		{"invalid cron", base(map[string]string{"CRON_TIME": "every five minutes"}), "CRON_TIME"},
 		{"cron that never fires", base(map[string]string{"CRON_TIME": "0 0 30 2 *"}), "never matches"},
 	}

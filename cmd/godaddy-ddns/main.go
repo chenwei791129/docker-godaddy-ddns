@@ -37,11 +37,11 @@ func main() {
 
 	u := ddns.New(cfg, &godaddy.Client{
 		HTTPClient: &http.Client{Timeout: 30 * time.Second},
-		Credential: cfg.Credential,
+		PAT:        cfg.PAT,
 	})
 
-	log.Printf("godaddy-ddns %s: keeping the %s record of %s up to date %s using a %s",
-		version, cfg.Type, u.RecordLabel(), cfg.ScheduleDesc, cfg.CredentialKind)
+	log.Printf("godaddy-ddns %s: keeping the %s record of %s up to date %s",
+		version, cfg.Type, u.RecordLabel(), cfg.ScheduleDesc)
 	for _, w := range warnings {
 		log.Printf("WARNING: %s", w)
 	}

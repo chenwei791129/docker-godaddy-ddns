@@ -1,7 +1,9 @@
 # Migrate credentials and the GoDaddy API across major versions
 
+Status: Domains v3 and PAT migration implemented for 2.0.0. Live DNS verification pending.
+
 GoDaddy now prefers a Personal Access Token (PAT) and has deprecated the Classic
-Developer Key for the Domains API, while the v1 DNS endpoints this service uses
+Developer Key for the Domains API, while the v1 DNS endpoints used by 1.x
 accept both. Version 1.x therefore stays on the v1 endpoints and accepts either
 credential (a PAT wins when both are set), so existing users can upgrade
 without changing their configuration. Version 2.0.0 drops the Classic Developer
@@ -13,8 +15,9 @@ Key and moves to the v3 Domains API, which only accepts a PAT.
   `PublicIP` hook variable are Deprecated Settings: they keep working and log or
   document a warning.
 - 2.0.0 removes all of them. v3 replaces records by record ID, so the GoDaddy
-  client has to look a record up before replacing it; keeping the client
-  behind its own package limits that change to one place.
+  client looks up the record before writing. Only an empty result permits
+  creation. An ambiguous or failed lookup stops the update to avoid creating
+  duplicates or overwriting an unrelated record.
 
 ## Considered Options
 

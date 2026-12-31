@@ -8,15 +8,16 @@ record only when the IP changes.
 
 1. Create a personal access token on the
    [GoDaddy Developer Portal](https://developer.godaddy.com/docs/api-users/auth/how-to)
-   with the `domains.dns:update` scope.
-2. Run the container:
+   with `domains.domain:read` for lookups and `domains.dns:update` for writes
+   ([GoDaddy DNS permissions](https://developer.godaddy.com/en/docs/api-users/troubleshoot/dns)).
+2. Export `GODADDY_PAT` in your shell, then run the container:
 
    ```shell
    docker run -d --name godaddy-ddns \
-     -e GODADDY_PAT=<personal-access-token> \
+     -e GODADDY_PAT \
      -e DOMAIN=example.com \
      -e NAME=home \
-     ghcr.io/chenwei791129/godaddy-ddns:1
+     ghcr.io/chenwei791129/godaddy-ddns:2
    ```
 
    This keeps `home.example.com` pointing at your public IP. Use `NAME=@` (the
@@ -32,20 +33,16 @@ Images are published to GitHub Container Registry for `linux/amd64` and
 
 | Variable | Required | Default | Description |
 |---|---|---|---|
-| `GODADDY_PAT` | yes¹ | | GoDaddy personal access token with the `domains.dns:update` scope |
-| `DOMAIN` | yes | | Domain whose record is managed, e.g. `example.com` |
+| `GODADDY_PAT` | yes | | GoDaddy personal access token with `domains.domain:read` and `domains.dns:update` |
+| `DOMAIN` | yes | | Zone in ASCII (use Punycode for internationalized names), e.g. `example.com` |
 | `NAME` | | `@` | Record name; `@` is the domain itself |
 | `TYPE` | | `A` | Record type; only `A` (IPv4) is supported |
-| `TTL` | | `600` | Record TTL in seconds; values below 600 are raised to 600 |
+| `TTL` | | `600` | TTL in seconds (600–86400). Lower values are raised to 600 |
 | `CHECK_URL` | | `https://whatismyip.akamai.com/` | URL that returns the public IPv4 address as plain text; it is always queried over IPv4 |
 | `CHECK_INTERVAL` | | `5m` | Time between checks, e.g. `30s`, `5m`, `1h`; the first check runs at startup |
 | `SUCCESS_EXEC` | | | Shell command run after the record was updated to a new IP |
 | `FAILED_EXEC` | | | Shell command run when the public IP cannot be determined or the update fails |
-| `GODADDY_KEY`, `GODADDY_SECRET` | | | **Deprecated** classic developer key, used only when `GODADDY_PAT` is not set |
 | `CRON_TIME` | | | **Deprecated** cron expression, used only when `CHECK_INTERVAL` is not set |
-
-¹ Or the deprecated `GODADDY_KEY` and `GODADDY_SECRET` together. When
-`GODADDY_PAT` is set, those two are ignored.
 
 `TZ` (for example `TZ=Asia/Taipei`) sets the time zone of `CRON_TIME`
 schedules; the default is UTC.
@@ -70,18 +67,27 @@ logged and does not affect the next checks. For example:
 -e SUCCESS_EXEC='curl -fsS "https://example.com/notify?ip=$PUBLIC_IP"'
 ```
 
+## Upgrading to 2.0.0
+
+Replace `GODADDY_KEY` and `GODADDY_SECRET` with `GODADDY_PAT` and grant both
+scopes listed above. The [Domains v3 API](https://developer.godaddy.com/openapi/domains-v3.json)
+requires a PAT. Startup fails without it or if `TTL` exceeds 86400.
+
+Use one A record per managed name. The updater creates a missing record and
+replaces a changed record by ID. It skips unchanged addresses. A failed or
+ambiguous lookup (including multiple matches) triggers the failure hook
+without writing DNS. The next check retries the lookup.
+
 ## Upgrading from the shell script image
 
-Version 1.0.0 replaces the original shell script with a Go program. Existing
-configurations keep working. The deprecated settings below will be removed in
-2.0.0; all of them except the image tag log a warning at startup.
+Version 1.0.0 replaces the original shell script with a Go program. Also migrate the
+following settings when upgrading from the shell script.
 
 | Deprecated | Replace with |
 |---|---|
-| `GODADDY_KEY` and `GODADDY_SECRET` | `GODADDY_PAT`: GoDaddy is retiring classic developer keys for the Domains API |
 | `CRON_TIME="*/5 * * * *"` | `CHECK_INTERVAL=5m` |
 | `$PublicIP` in hooks | `$PUBLIC_IP` |
-| the `alpine` image tag | `latest`, or a version tag such as `1` |
+| the `alpine` image tag | `latest`, or a version tag such as `2` |
 
 Other changes:
 
