@@ -8,13 +8,13 @@ machine the container runs on.
 ### Credentials
 
 **Personal Access Token (PAT)**:
-GoDaddy's current scoped credential, sent as a bearer token; the preferred way
+GoDaddy's current scoped credential, sent as a bearer token; the only supported way
 to authenticate.
 _Avoid_: API token, bearer key
 
 **Classic Developer Key**:
 GoDaddy's legacy key-and-secret credential pair, which GoDaddy has deprecated
-for the Domains API.
+for the Domains API. Unsupported since 2.0.0.
 _Avoid_: API key, sso-key, legacy key
 
 ### Records

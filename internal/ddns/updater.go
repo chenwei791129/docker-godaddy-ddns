@@ -15,8 +15,8 @@ import (
 
 // RecordAPI is the part of the GoDaddy client the updater needs.
 type RecordAPI interface {
-	GetRecords(ctx context.Context, domain, recordType, name string) ([]godaddy.Record, error)
-	ReplaceRecords(ctx context.Context, domain, recordType, name string, records []godaddy.Record) error
+	Lookup(ctx context.Context, zone, typ, name string) (*godaddy.Record, error)
+	Save(ctx context.Context, zone string, record godaddy.Record) error
 }
 
 // Updater keeps the Managed Record pointing at the Public IP.
@@ -74,25 +74,25 @@ func (u *Updater) RunOnce(ctx context.Context) {
 	}
 
 	previousIP := ""
-	records, err := u.dns.GetRecords(apiCtx, u.cfg.Domain, u.cfg.Type, u.cfg.Name)
+	current, err := u.dns.Lookup(apiCtx, u.cfg.Domain, u.cfg.Type, u.cfg.Name)
 	if ctx.Err() != nil {
 		return
 	}
-	switch {
-	case err != nil:
-		// Same as the original script: still try the update, which reports
-		// its own error if GoDaddy is unreachable.
-		log.Printf("could not read the current %s record of %s, updating anyway: %v", u.cfg.Type, u.RecordLabel(), err)
-	case len(records) == 1 && records[0].Data == ip:
-		u.lastIP = ip
-		log.Printf("%s already points to %s, no update required", u.RecordLabel(), ip)
+	if err != nil {
+		u.fail(ctx, hookEvent{PublicIP: ip, FailureReason: fmt.Sprintf("could not read %s: %v", u.RecordLabel(), err)})
 		return
-	case len(records) > 0:
-		previousIP = records[0].Data
 	}
-
-	err = u.dns.ReplaceRecords(apiCtx, u.cfg.Domain, u.cfg.Type, u.cfg.Name,
-		[]godaddy.Record{{Data: ip, TTL: u.cfg.TTL}})
+	record := godaddy.Record{Name: u.cfg.Name, Type: u.cfg.Type, Data: ip, TTL: u.cfg.TTL}
+	if current != nil {
+		if current.Data == ip {
+			u.lastIP = ip
+			log.Printf("%s already points to %s, no update required", u.RecordLabel(), ip)
+			return
+		}
+		previousIP = current.Data
+		record.ID = current.ID
+	}
+	err = u.dns.Save(apiCtx, u.cfg.Domain, record)
 	if ctx.Err() != nil {
 		return
 	}

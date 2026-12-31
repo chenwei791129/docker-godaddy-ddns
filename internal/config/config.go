@@ -11,8 +11,6 @@ import (
 	"time"
 
 	"github.com/robfig/cron/v3"
-
-	"github.com/chenwei791129/docker-godaddy-ddns/internal/godaddy"
 )
 
 const (
@@ -35,17 +33,16 @@ func (s intervalSchedule) Next(t time.Time) time.Time { return t.Add(time.Durati
 
 // Config is the validated configuration read from the environment.
 type Config struct {
-	Credential     godaddy.Credential
-	CredentialKind string
-	Domain         string
-	Name           string
-	Type           string
-	TTL            int
-	CheckURL       string
-	Schedule       Schedule
-	ScheduleDesc   string
-	SuccessExec    string
-	FailedExec     string
+	PAT          string
+	Domain       string
+	Name         string
+	Type         string
+	TTL          int
+	CheckURL     string
+	Schedule     Schedule
+	ScheduleDesc string
+	SuccessExec  string
+	FailedExec   string
 }
 
 // Load reads the configuration through getenv. It returns warnings for
@@ -55,12 +52,17 @@ func Load(getenv func(string) string) (Config, []string, error) {
 	var warnings []string
 	get := func(name string) string { return strings.TrimSpace(getenv(name)) }
 
-	credential, kind, credentialWarnings, err := loadCredential(get)
-	if err != nil {
-		return cfg, nil, err
+	cfg.PAT = get("GODADDY_PAT")
+	legacy := get("GODADDY_KEY") != "" || get("GODADDY_SECRET") != ""
+	if cfg.PAT == "" {
+		if legacy {
+			return cfg, nil, errors.New("GODADDY_KEY and GODADDY_SECRET are no longer supported; set GODADDY_PAT to a personal access token")
+		}
+		return cfg, nil, errors.New("set GODADDY_PAT to a GoDaddy personal access token")
 	}
-	cfg.Credential, cfg.CredentialKind = credential, kind
-	warnings = append(warnings, credentialWarnings...)
+	if legacy {
+		warnings = append(warnings, "GODADDY_KEY and GODADDY_SECRET are ignored; remove them")
+	}
 
 	cfg.Domain = get("DOMAIN")
 	if cfg.Domain == "" {
@@ -77,6 +79,9 @@ func Load(getenv func(string) string) (Config, []string, error) {
 		ttl, err := strconv.Atoi(v)
 		if err != nil {
 			return cfg, nil, fmt.Errorf("TTL must be a number of seconds, got %q", v)
+		}
+		if ttl > 86400 {
+			return cfg, nil, errors.New("TTL cannot exceed 86400 seconds")
 		}
 		if ttl < minTTL {
 			warnings = append(warnings, fmt.Sprintf("TTL %d is below %d seconds; using %d", ttl, minTTL, minTTL))
@@ -112,26 +117,6 @@ func Load(getenv func(string) string) (Config, []string, error) {
 		warnings = append(warnings, "the PublicIP hook variable is deprecated and the next major version drops it; use PUBLIC_IP instead")
 	}
 	return cfg, warnings, nil
-}
-
-func loadCredential(get func(string) string) (godaddy.Credential, string, []string, error) {
-	pat, key, secret := get("GODADDY_PAT"), get("GODADDY_KEY"), get("GODADDY_SECRET")
-	switch {
-	case pat != "":
-		var warnings []string
-		if key != "" || secret != "" {
-			warnings = append(warnings, "GODADDY_PAT is set, so GODADDY_KEY and GODADDY_SECRET are ignored")
-		}
-		return godaddy.PersonalAccessToken(pat), "personal access token", warnings, nil
-	case key != "" && secret != "":
-		return godaddy.ClassicDeveloperKey{Key: key, Secret: secret}, "classic developer key",
-			[]string{"GODADDY_KEY and GODADDY_SECRET are deprecated: GoDaddy is retiring this credential for the Domains API and the next major version drops it. Create a personal access token with the domains.dns:update scope and set GODADDY_PAT instead."},
-			nil
-	case key != "" || secret != "":
-		return nil, "", nil, errors.New("GODADDY_KEY and GODADDY_SECRET must be set together (or set GODADDY_PAT instead)")
-	default:
-		return nil, "", nil, errors.New("set GODADDY_PAT to a GoDaddy personal access token (or the deprecated GODADDY_KEY and GODADDY_SECRET)")
-	}
 }
 
 func loadSchedule(get func(string) string) (Schedule, string, []string, error) {

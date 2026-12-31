@@ -28,25 +28,25 @@ func (everyHour) Next(t time.Time) time.Time { return t.Add(time.Hour) }
 
 // fakeDNS records calls and returns canned results.
 type fakeDNS struct {
-	records    []godaddy.Record
+	current    *godaddy.Record
 	getErr     error
 	replaceErr error
-	onGet      func() // runs inside GetRecords, e.g. to simulate a shutdown
+	onGet      func() // runs inside Lookup, e.g. to simulate a shutdown
 
 	gets     int
-	replaced [][]godaddy.Record
+	replaced []godaddy.Record
 }
 
-func (f *fakeDNS) GetRecords(context.Context, string, string, string) ([]godaddy.Record, error) {
+func (f *fakeDNS) Lookup(context.Context, string, string, string) (*godaddy.Record, error) {
 	f.gets++
 	if f.onGet != nil {
 		f.onGet()
 	}
-	return f.records, f.getErr
+	return f.current, f.getErr
 }
 
-func (f *fakeDNS) ReplaceRecords(_ context.Context, _, _, _ string, records []godaddy.Record) error {
-	f.replaced = append(f.replaced, records)
+func (f *fakeDNS) Save(_ context.Context, _ string, record godaddy.Record) error {
+	f.replaced = append(f.replaced, record)
 	return f.replaceErr
 }
 
@@ -108,12 +108,12 @@ func newTestUpdater(t *testing.T, dns *fakeDNS, checkURL string) (*Updater, *[]h
 
 func TestRunOnceUpdatesChangedRecord(t *testing.T) {
 	ips := newIPServer(t, "198.51.100.4")
-	dns := &fakeDNS{records: []godaddy.Record{{Data: "203.0.113.7", TTL: 600}}}
+	dns := &fakeDNS{current: &godaddy.Record{ID: "rec", Data: "203.0.113.7", TTL: 600}}
 	u, calls := newTestUpdater(t, dns, ips.URL)
 
 	u.RunOnce(context.Background())
 
-	if len(dns.replaced) != 1 || dns.replaced[0][0] != (godaddy.Record{Data: "198.51.100.4", TTL: 600}) {
+	if len(dns.replaced) != 1 || dns.replaced[0] != (godaddy.Record{ID: "rec", Name: "home", Type: "A", Data: "198.51.100.4", TTL: 600}) {
 		t.Fatalf("replaced = %+v", dns.replaced)
 	}
 	want := []hookCall{{"success hook", "notify success", hookEvent{PublicIP: "198.51.100.4", PreviousIP: "203.0.113.7"}}}
@@ -124,7 +124,7 @@ func TestRunOnceUpdatesChangedRecord(t *testing.T) {
 
 func TestRunOnceSkipsUpToDateRecord(t *testing.T) {
 	ips := newIPServer(t, "203.0.113.7")
-	dns := &fakeDNS{records: []godaddy.Record{{Data: "203.0.113.7"}}}
+	dns := &fakeDNS{current: &godaddy.Record{ID: "rec", Data: "203.0.113.7"}}
 	u, calls := newTestUpdater(t, dns, ips.URL)
 
 	u.RunOnce(context.Background())
@@ -136,7 +136,7 @@ func TestRunOnceSkipsUpToDateRecord(t *testing.T) {
 
 func TestRunOnceCachesConfirmedIP(t *testing.T) {
 	ips := newIPServer(t, "203.0.113.7")
-	dns := &fakeDNS{records: []godaddy.Record{{Data: "203.0.113.7"}}}
+	dns := &fakeDNS{current: &godaddy.Record{ID: "rec", Data: "203.0.113.7"}}
 	u, _ := newTestUpdater(t, dns, ips.URL)
 
 	u.RunOnce(context.Background())
@@ -152,18 +152,6 @@ func TestRunOnceCachesConfirmedIP(t *testing.T) {
 	}
 }
 
-func TestRunOnceReplacesMultipleRecords(t *testing.T) {
-	ips := newIPServer(t, "203.0.113.7")
-	dns := &fakeDNS{records: []godaddy.Record{{Data: "203.0.113.7"}, {Data: "203.0.113.8"}}}
-	u, _ := newTestUpdater(t, dns, ips.URL)
-
-	u.RunOnce(context.Background())
-
-	if len(dns.replaced) != 1 || len(dns.replaced[0]) != 1 {
-		t.Errorf("replaced = %+v, want the records replaced by a single one", dns.replaced)
-	}
-}
-
 func TestRunOnceCreatesMissingRecord(t *testing.T) {
 	ips := newIPServer(t, "203.0.113.7")
 	dns := &fakeDNS{}
@@ -176,14 +164,14 @@ func TestRunOnceCreatesMissingRecord(t *testing.T) {
 	}
 }
 
-func TestRunOnceUpdatesWhenReadFails(t *testing.T) {
+func TestRunOnceFailsWhenReadFails(t *testing.T) {
 	ips := newIPServer(t, "203.0.113.7")
 	dns := &fakeDNS{getErr: errors.New("timeout")}
 	u, calls := newTestUpdater(t, dns, ips.URL)
 
 	u.RunOnce(context.Background())
 
-	if len(dns.replaced) != 1 || len(*calls) != 1 || (*calls)[0].name != "success hook" {
+	if len(dns.replaced) != 0 || len(*calls) != 1 || (*calls)[0].name != "failure hook" || u.lastIP != "" {
 		t.Errorf("replaced = %+v, hooks = %+v", dns.replaced, *calls)
 	}
 }
@@ -191,7 +179,7 @@ func TestRunOnceUpdatesWhenReadFails(t *testing.T) {
 func TestRunOnceUpdateFailure(t *testing.T) {
 	ips := newIPServer(t, "198.51.100.4")
 	dns := &fakeDNS{
-		records:    []godaddy.Record{{Data: "203.0.113.7"}},
+		current:    &godaddy.Record{ID: "rec", Data: "203.0.113.7"},
 		replaceErr: &godaddy.APIError{StatusCode: 401, Code: "UNABLE_TO_AUTHENTICATE"},
 	}
 	u, calls := newTestUpdater(t, dns, ips.URL)
@@ -230,7 +218,7 @@ func TestRunOncePublicIPFailure(t *testing.T) {
 
 func TestRunStopsWhenContextIsCancelled(t *testing.T) {
 	ips := newIPServer(t, "203.0.113.7")
-	dns := &fakeDNS{records: []godaddy.Record{{Data: "203.0.113.7"}}}
+	dns := &fakeDNS{current: &godaddy.Record{ID: "rec", Data: "203.0.113.7"}}
 	u, _ := newTestUpdater(t, dns, ips.URL)
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -266,7 +254,7 @@ func TestEndToEnd(t *testing.T) {
 		requests = append(requests, r.Method+" "+r.URL.EscapedPath()+" "+r.Header.Get("Authorization")+" "+string(body))
 		switch r.Method {
 		case http.MethodGet:
-			_, _ = io.WriteString(w, `[{"data":"`+current+`","name":"home","ttl":600,"type":"A"}]`)
+			_, _ = io.WriteString(w, `{"items":[{"recordId":"rec","data":"`+current+`","name":"home","ttl":600,"type":"A"}],"links":[]}`)
 		case http.MethodPut:
 			current = "198.51.100.4"
 		}
@@ -287,7 +275,7 @@ func TestEndToEnd(t *testing.T) {
 	}
 	u := &Updater{
 		cfg:      cfg,
-		dns:      &godaddy.Client{BaseURL: api.URL, Credential: cfg.Credential},
+		dns:      &godaddy.Client{BaseURL: api.URL, PAT: cfg.PAT},
 		ipClient: NewIPv4HTTPClient(5 * time.Second),
 		runHook:  runHook,
 	}
@@ -296,8 +284,8 @@ func TestEndToEnd(t *testing.T) {
 	u.RunOnce(context.Background()) // unchanged public IP: no GoDaddy calls
 
 	want := []string{
-		"GET /v1/domains/example.com/records/A/home Bearer pat-123 ",
-		`PUT /v1/domains/example.com/records/A/home Bearer pat-123 [{"data":"198.51.100.4","ttl":600}]`,
+		"GET /v3/domains/zones/example.com/dns-records Bearer pat-123 ",
+		`PUT /v3/domains/zones/example.com/dns-records/rec Bearer pat-123 {"name":"home","type":"A","data":"198.51.100.4","ttl":600}`,
 	}
 	if strings.Join(requests, "\n") != strings.Join(want, "\n") {
 		t.Errorf("requests:\n%s\nwant:\n%s", strings.Join(requests, "\n"), strings.Join(want, "\n"))
