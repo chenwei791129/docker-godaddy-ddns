@@ -39,7 +39,7 @@ func TestLoadConfigDefaults(t *testing.T) {
 	if cfg.Name != "@" || cfg.Type != "A" || cfg.TTL != 600 || cfg.CheckURL != DefaultCheckURL {
 		t.Errorf("defaults = %+v", cfg)
 	}
-	if got := cfg.Schedule.Next(time.Unix(0, 0)).Sub(time.Unix(0, 0)); got != 5*time.Minute {
+	if got := cfg.CheckInterval; got != 5*time.Minute {
 		t.Errorf("default interval = %v", got)
 	}
 }
@@ -126,8 +126,7 @@ func TestLoadConfigErrors(t *testing.T) {
 		{"invalid interval", base(map[string]string{"CHECK_INTERVAL": "5"}), "CHECK_INTERVAL must be"},
 		{"zero interval", base(map[string]string{"CHECK_INTERVAL": "0s"}), "CHECK_INTERVAL must be"},
 		{"excess TTL", base(map[string]string{"TTL": "86401"}), "86400"},
-		{"invalid cron", base(map[string]string{"CRON_TIME": "every five minutes"}), "CRON_TIME"},
-		{"cron that never fires", base(map[string]string{"CRON_TIME": "0 0 30 2 *"}), "never matches"},
+		{"removed cron", base(map[string]string{"CRON_TIME": "*/5 * * * *"}), "CHECK_INTERVAL"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -170,16 +169,6 @@ func TestLoadConfigCheckURLWithoutScheme(t *testing.T) {
 	}
 }
 
-func TestLoadConfigWarnsAboutPublicIPHookVariable(t *testing.T) {
-	_, warnings, err := Load(envFrom(base(map[string]string{"SUCCESS_EXEC": `echo "$PublicIP"`})))
-	if err != nil {
-		t.Fatalf("Load: %v", err)
-	}
-	if !hasWarning(warnings, "PublicIP hook variable is deprecated") {
-		t.Errorf("warnings = %v", warnings)
-	}
-}
-
 func TestLoadConfigPlainHTTPCheckURL(t *testing.T) {
 	cfg, warnings, err := Load(envFrom(base(map[string]string{"CHECK_URL": "http://whatismyip.akamai.com/"})))
 	if err != nil {
@@ -190,34 +179,10 @@ func TestLoadConfigPlainHTTPCheckURL(t *testing.T) {
 	}
 }
 
-func TestLoadSchedule(t *testing.T) {
-	start := time.Date(2026, 1, 1, 10, 2, 30, 0, time.UTC)
-	tests := []struct {
-		name        string
-		env         map[string]string
-		wantNext    time.Time
-		wantWarning string
-	}{
-		{"check interval", map[string]string{"CHECK_INTERVAL": "90s"}, start.Add(90 * time.Second), ""},
-		{"deprecated cron time", map[string]string{"CRON_TIME": "*/5 * * * *"}, time.Date(2026, 1, 1, 10, 5, 0, 0, time.UTC), "CRON_TIME is deprecated"},
-		{"check interval wins over cron time", map[string]string{"CHECK_INTERVAL": "1m", "CRON_TIME": "0 * * * *"}, start.Add(time.Minute), "CRON_TIME is ignored"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			cfg, warnings, err := Load(envFrom(base(tt.env)))
-			if err != nil {
-				t.Fatalf("Load: %v", err)
-			}
-			if got := cfg.Schedule.Next(start); !got.Equal(tt.wantNext) {
-				t.Errorf("Next = %v, want %v", got, tt.wantNext)
-			}
-			if tt.wantWarning == "" && len(warnings) != 0 {
-				t.Errorf("unexpected warnings: %v", warnings)
-			}
-			if tt.wantWarning != "" && !hasWarning(warnings, tt.wantWarning) {
-				t.Errorf("warnings = %v, want one containing %q", warnings, tt.wantWarning)
-			}
-		})
+func TestCheckIntervalWithLegacyCron(t *testing.T) {
+	cfg, warnings, err := Load(envFrom(base(map[string]string{"CHECK_INTERVAL": "90s", "CRON_TIME": "0 * * * *"})))
+	if err != nil || cfg.CheckInterval != 90*time.Second || !hasWarning(warnings, "CRON_TIME is ignored") {
+		t.Fatalf("interval %v, warnings %v, error %v", cfg.CheckInterval, warnings, err)
 	}
 }
 

@@ -25,6 +25,7 @@ func TestRunHookPassesEventEnvironment(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "env")
 	t.Setenv("HOOK_OUT", out)
 	t.Setenv("DOMAIN", "")
+	t.Setenv("PublicIP", "inherited")
 	event := hookEvent{PublicIP: "198.51.100.4", PreviousIP: "203.0.113.7", FailureReason: "boom"}
 
 	runHook(context.Background(), "failure hook",
@@ -35,7 +36,7 @@ func TestRunHookPassesEventEnvironment(t *testing.T) {
 	if err != nil {
 		t.Fatalf("hook did not run: %v", err)
 	}
-	if want := "198.51.100.4|203.0.113.7|boom|198.51.100.4|"; string(got) != want {
+	if want := "198.51.100.4|203.0.113.7|boom|inherited|"; string(got) != want {
 		t.Errorf("hook saw %q, want %q", got, want)
 	}
 }

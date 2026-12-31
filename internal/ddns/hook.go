@@ -25,9 +25,6 @@ func (e hookEvent) env() []string {
 	env := []string{
 		"PUBLIC_IP=" + e.PublicIP,
 		"PREVIOUS_IP=" + e.PreviousIP,
-		// Deprecated: the original shell script exposed its PublicIP variable
-		// to hooks. Kept for 1.x, removed in 2.0.0.
-		"PublicIP=" + e.PublicIP,
 	}
 	if e.FailureReason != "" {
 		env = append(env, "FAILURE_REASON="+e.FailureReason)

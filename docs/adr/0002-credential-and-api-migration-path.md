@@ -1,6 +1,6 @@
 # Migrate credentials and the GoDaddy API across major versions
 
-Status: Domains v3 and PAT migration implemented for 2.0.0. Live DNS verification pending.
+Status: Domains v3 migration and deprecated setting removals implemented for 2.0.0. Live DNS verification pending.
 
 GoDaddy now prefers a Personal Access Token (PAT) and has deprecated the Classic
 Developer Key for the Domains API, while the v1 DNS endpoints used by 1.x

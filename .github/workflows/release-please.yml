@@ -30,15 +30,11 @@ jobs:
       enable-branch-tag: false
       enable-latest-tag: false
       enable-semver-tags: false
-      # X.Y.Z, X.Y, X and latest for the release; `alpine` is a deprecated
-      # alias of latest that 2.0.0 stops publishing
-      # (docs/adr/0002-credential-and-api-migration-path.md).
       additional-tags: |
         type=semver,pattern={{version}},value=${{ needs.release-please.outputs.tag_name }}
         type=semver,pattern={{major}}.{{minor}},value=${{ needs.release-please.outputs.tag_name }}
         type=semver,pattern={{major}},value=${{ needs.release-please.outputs.tag_name }}
         type=raw,value=latest
-        type=raw,value=alpine
       # APK_REFRESH changes on every run so the apk upgrade layer is never
       # reused from the build cache (see Dockerfile).
       build-args: |

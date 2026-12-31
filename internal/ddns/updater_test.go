@@ -21,11 +21,6 @@ func envFrom(m map[string]string) func(string) string {
 	return func(k string) string { return m[k] }
 }
 
-// everyHour schedules checks an hour apart.
-type everyHour struct{}
-
-func (everyHour) Next(t time.Time) time.Time { return t.Add(time.Hour) }
-
 // fakeDNS records calls and returns canned results.
 type fakeDNS struct {
 	current    *godaddy.Record
@@ -89,13 +84,14 @@ func newTestUpdater(t *testing.T, dns *fakeDNS, checkURL string) (*Updater, *[]h
 	var calls []hookCall
 	u := &Updater{
 		cfg: config.Config{
-			Domain:      "example.com",
-			Name:        "home",
-			Type:        "A",
-			TTL:         600,
-			CheckURL:    checkURL,
-			SuccessExec: "notify success",
-			FailedExec:  "notify failure",
+			Domain:        "example.com",
+			Name:          "home",
+			Type:          "A",
+			TTL:           600,
+			CheckURL:      checkURL,
+			CheckInterval: time.Hour,
+			SuccessExec:   "notify success",
+			FailedExec:    "notify failure",
 		},
 		dns:      dns,
 		ipClient: NewIPv4HTTPClient(5 * time.Second),
@@ -216,6 +212,26 @@ func TestRunOncePublicIPFailure(t *testing.T) {
 	}
 }
 
+func TestRunRepeatsAfterInterval(t *testing.T) {
+	ips := newIPServer(t, "203.0.113.7")
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	dns := &fakeDNS{getErr: errors.New("retry")}
+	dns.onGet = func() {
+		if dns.gets == 2 {
+			cancel()
+		}
+	}
+	u, _ := newTestUpdater(t, dns, ips.URL)
+	u.cfg.CheckInterval = 20 * time.Millisecond
+	start := time.Now()
+	u.Run(ctx)
+	elapsed := time.Since(start)
+	if dns.gets != 2 || elapsed < u.cfg.CheckInterval {
+		t.Fatalf("got %d lookups after %s", dns.gets, elapsed)
+	}
+}
+
 func TestRunStopsWhenContextIsCancelled(t *testing.T) {
 	ips := newIPServer(t, "203.0.113.7")
 	dns := &fakeDNS{current: &godaddy.Record{ID: "rec", Data: "203.0.113.7"}}
@@ -224,7 +240,7 @@ func TestRunStopsWhenContextIsCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() {
-		u.Run(ctx, everyHour{})
+		u.Run(ctx)
 		close(done)
 	}()
 	time.Sleep(200 * time.Millisecond)

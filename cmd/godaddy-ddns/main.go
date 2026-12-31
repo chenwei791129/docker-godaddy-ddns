@@ -12,10 +12,6 @@ import (
 	"syscall"
 	"time"
 
-	// Embedded zone data, so TZ applies to CRON_TIME schedules without tzdata
-	// installed in the image.
-	_ "time/tzdata"
-
 	"github.com/chenwei791129/docker-godaddy-ddns/internal/config"
 	"github.com/chenwei791129/docker-godaddy-ddns/internal/ddns"
 	"github.com/chenwei791129/docker-godaddy-ddns/internal/godaddy"
@@ -40,14 +36,14 @@ func main() {
 		PAT:        cfg.PAT,
 	})
 
-	log.Printf("godaddy-ddns %s: keeping the %s record of %s up to date %s",
-		version, cfg.Type, u.RecordLabel(), cfg.ScheduleDesc)
+	log.Printf("godaddy-ddns %s: keeping the %s record of %s up to date every %s",
+		version, cfg.Type, u.RecordLabel(), cfg.CheckInterval)
 	for _, w := range warnings {
 		log.Printf("WARNING: %s", w)
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	u.Run(ctx, cfg.Schedule)
+	u.Run(ctx)
 	log.Print("stopped")
 }

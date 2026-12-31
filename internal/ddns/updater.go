@@ -118,11 +118,11 @@ func (u *Updater) fail(ctx context.Context, event hookEvent) {
 	u.runHook(ctx, "failure hook", u.cfg.FailedExec, event)
 }
 
-// Run checks immediately, then on every tick of sched until ctx is done.
-func (u *Updater) Run(ctx context.Context, sched config.Schedule) {
+// Run checks immediately, then waits one interval after each check until ctx is done.
+func (u *Updater) Run(ctx context.Context) {
 	for {
 		u.RunOnce(ctx)
-		timer := time.NewTimer(time.Until(sched.Next(time.Now())))
+		timer := time.NewTimer(u.cfg.CheckInterval)
 		select {
 		case <-ctx.Done():
 			timer.Stop()

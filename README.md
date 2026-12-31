@@ -24,9 +24,7 @@ record only when the IP changes.
    default) for the domain itself.
 
 Images are published to GitHub Container Registry for `linux/amd64` and
-`linux/arm64` on every release. Tags: `X.Y.Z`, `X.Y`, `X` and `latest`. The
-`alpine` tag is a deprecated alias of `latest` (see
-[Upgrading](#upgrading-from-the-shell-script-image)). See
+`linux/arm64` on every release. Tags: `X.Y.Z`, `X.Y`, `X` and `latest`. See
 [CHANGELOG.md](CHANGELOG.md) for release notes.
 
 ### Environment variables
@@ -42,10 +40,6 @@ Images are published to GitHub Container Registry for `linux/amd64` and
 | `CHECK_INTERVAL` | | `5m` | Time between checks, e.g. `30s`, `5m`, `1h`; the first check runs at startup |
 | `SUCCESS_EXEC` | | | Shell command run after the record was updated to a new IP |
 | `FAILED_EXEC` | | | Shell command run when the public IP cannot be determined or the update fails |
-| `CRON_TIME` | | | **Deprecated** cron expression, used only when `CHECK_INTERVAL` is not set |
-
-`TZ` (for example `TZ=Asia/Taipei`) sets the time zone of `CRON_TIME`
-schedules; the default is UTC.
 
 ### Hooks
 
@@ -78,18 +72,18 @@ replaces a changed record by ID. It skips unchanged addresses. A failed or
 ambiguous lookup (including multiple matches) triggers the failure hook
 without writing DNS. The next check retries the lookup.
 
+- Replace `CRON_TIME` with `CHECK_INTERVAL` (for example, `5m`). A cron
+  expression alone stops startup. If both are set, the interval wins and
+  the updater logs a warning. Checks run immediately and then wait a fixed
+  interval after each check. `TZ` no longer affects scheduling.
+- Change `$PublicIP` in hook commands to `$PUBLIC_IP`.
+- Switch from `alpine` to `2` or `latest`. The old tag no longer receives
+  updates. The image still uses Alpine.
+
 ## Upgrading from the shell script image
 
-Version 1.0.0 replaces the original shell script with a Go program. Also migrate the
-following settings when upgrading from the shell script.
-
-| Deprecated | Replace with |
-|---|---|
-| `CRON_TIME="*/5 * * * *"` | `CHECK_INTERVAL=5m` |
-| `$PublicIP` in hooks | `$PUBLIC_IP` |
-| the `alpine` image tag | `latest`, or a version tag such as `2` |
-
-Other changes:
+Also follow the [2.0.0 migration steps](#upgrading-to-200).
+Other changes since the shell script image:
 
 - The default `CHECK_URL` is the same service over HTTPS, and TLS certificates
   are now verified for every request: a `CHECK_URL` with a self-signed
@@ -99,8 +93,6 @@ Other changes:
 - The container runs the program directly: arguments passed to the container
   (for example a compose `command:`) are ignored, and `/scripts/godaddy-ddns.sh`
   no longer exists. Restart the container to force a check.
-- `TZ` must be a time zone name such as `Asia/Taipei`; POSIX strings such as
-  `CST-8` are no longer understood and fall back to UTC.
 - Images are published per release. The `YYYYMMDD-<sha>` tags are no longer
   updated; use `latest` or a version tag.
 - The Docker Hub image `awei/godaddy-ddns` is no longer updated; use
@@ -116,7 +108,7 @@ docker build -t godaddy-ddns .
 | Path | Contents |
 |---|---|
 | `cmd/godaddy-ddns` | Entry point: wires the packages together and handles signals |
-| `internal/config` | Reads and validates the environment, including Deprecated Settings |
+| `internal/config` | Reads and validates the environment |
 | `internal/ddns` | The update check: Public IP lookup, record update, hooks and scheduling |
 | `internal/godaddy` | GoDaddy Domains API client |
 
